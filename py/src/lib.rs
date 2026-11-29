@@ -19,7 +19,7 @@ impl Transcript {
     }
     #[pyo3(signature = (cols, rows, blocks, tail="", cursor=None))]
     fn sync_projected_at(&mut self, cols: u16, rows: u16, blocks: Vec<(String, String, String)>, tail: &str, cursor: Option<usize>) -> String {
-        self.0.sync_projected_at(cols, rows, blocks.iter().map(|(k,s,t)| (k.as_str(),s.as_str(),t.as_str())), tail, cursor)
+        self.0.sync_projected_at(cols, rows, blocks.iter().map(|(k, s, t)| (k.as_str(), s.as_str(), t.as_str())), tail, cursor)
     }
     fn reset(&mut self) { self.0.reset() }
     fn resize(&mut self, cols: u16, rows: u16) -> String { self.0.resize(cols, rows) }

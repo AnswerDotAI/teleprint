@@ -2,7 +2,9 @@
 use std::{ffi::{CStr, OsStr}, fs::{File, OpenOptions}, io::{self, Read, Write}, os::unix::{ffi::OsStrExt, fs::OpenOptionsExt}, time::Duration};
 use tokio::{io::unix::AsyncFd, signal::unix::{Signal, SignalKind, signal}};
 
-pub use crossterm::{cursor::position as cursor_position, event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent, MouseEventKind}};
+pub use crossterm::{
+    cursor::position as cursor_position, event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent, MouseEventKind}
+};
 use crossterm::{
     cursor::{MoveTo, Show}, event::{self, DisableBracketedPaste, EnableBracketedPaste}, execute,
     terminal::{self, Clear, ClearType, EnterAlternateScreen, LeaveAlternateScreen}
@@ -10,8 +12,7 @@ use crossterm::{
 
 pub enum RawEvent { Input(usize), Resize(u16, u16) }
 
-/// Both decoders wait on the same tty. A cancelled wait leaves no reader behind
-/// to steal input from a foreground program.
+/// Both decoders wait on the same tty. A cancelled wait leaves no reader behind to steal input from a foreground program.
 pub struct Events { fd: AsyncFd<File>, resize: Signal }
 
 impl Events {

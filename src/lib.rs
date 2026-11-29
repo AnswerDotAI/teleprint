@@ -2,10 +2,9 @@
 mod ansi;
 pub mod kitty;
 mod layout;
-#[cfg(all(unix, feature = "tty"))]
-pub mod tty;
-pub use layout::{plain, wrap};
+#[cfg(all(unix, feature = "tty"))] pub mod tty;
 pub use ansi::runs;
+pub use layout::{plain, wrap};
 
 use layout::{Row, layout};
 use std::{borrow::Cow, collections::HashMap, fmt::Write, mem};
@@ -30,10 +29,7 @@ impl Block {
         let source = if source.contains('\x1b') { Cow::Owned(plain(source)) } else { Cow::Borrowed(source) };
         if self.text == text && self.source == source { return false; }
         if !source.starts_with(&self.source[..self.sealed]) { self.sealed = source.len(); }
-        let display = if self.sealed == 0 { text } else {
-            let added = &source[self.sealed..];
-            added.strip_prefix('\n').unwrap_or(added)
-        };
+        let display = if self.sealed == 0 { text } else { let added = &source[self.sealed..]; added.strip_prefix('\n').unwrap_or(added) };
         let rows = layout::body(display, width);
         if let History::Live(ink) = &mut self.history && *ink > 0 {
             // Keep an unchanged inked prefix. Otherwise keep the old visible suffix height, without replaying that prefix.
@@ -65,13 +61,14 @@ pub fn tail_height(text: &str, cols: u16, cursor: Option<usize>) -> usize { tail
 
 /// A transcript starts at column zero of the caller's current line. Write each returned frame in order.
 pub struct Transcript {
-    width: usize, height: usize, blocks: Vec<(String, Block)>, tail: String, cursor: Option<usize>, screen: Vec<Row>, live: usize, tail_top: usize, parked: (usize, usize)
+    width: usize, height: usize, blocks: Vec<(String, Block)>, tail: String, cursor: Option<usize>, screen: Vec<Row>, live: usize, tail_top: usize,
+    parked: (usize, usize)
 }
 
 impl Transcript {
     pub fn new(cols: u16, rows: u16) -> Self {
-        Self { width: cols.max(1).into(), height: rows.max(1).into(), blocks: vec![], tail: String::new(), cursor: None, screen: vec![], live: 0, tail_top: 0, parked: (0, 0)
-        }
+        Self { width: cols.max(1).into(), height: rows.max(1).into(), blocks: vec![], tail: String::new(), cursor: None, screen: vec![], live: 0, tail_top: 0,
+            parked: (0, 0) }
     }
 
     /// Append or replace a block without changing its place.
@@ -91,11 +88,12 @@ impl Transcript {
 
     /// Apply a resize and the application's new-width block layout in one frame.
     pub fn sync_at(&mut self, cols: u16, rows: u16, blocks: &[(&str, &str)], tail: &str, cursor: Option<usize>) -> String {
-        self.sync_projected_at(cols, rows, blocks.iter().map(|&(k,t)| (k,t,t)), tail, cursor)
+        self.sync_projected_at(cols, rows, blocks.iter().map(|&(k, t)| (k, t, t)), tail, cursor)
     }
 
     /// Supply (key, source, display) when layout can change independently of the block's content.
-    pub fn sync_projected_at<'a>(&mut self, cols: u16, rows: u16, blocks: impl IntoIterator<Item=(&'a str, &'a str, &'a str)>, tail: &str, cursor: Option<usize>) -> String {
+    pub fn sync_projected_at<'a>(
+        &mut self, cols: u16, rows: u16, blocks: impl IntoIterator<Item = (&'a str, &'a str, &'a str)>, tail: &str, cursor: Option<usize>) -> String {
         let resized = self.set_size(cols, rows);
         let mut old: HashMap<_, _> = mem::take(&mut self.blocks).into_iter().collect();
         self.blocks = blocks.into_iter().map(|(key, source, text)| {
@@ -109,7 +107,11 @@ impl Transcript {
     }
 
     /// Reflow the live screen at the terminal's new size, without replaying the old transcript.
-    pub fn resize(&mut self, cols: u16, rows: u16) -> String { let resized = self.set_size(cols, rows); if resized.is_none() { return String::new(); } self.frame(resized) }
+    pub fn resize(&mut self, cols: u16, rows: u16) -> String {
+        let resized = self.set_size(cols, rows);
+        if resized.is_none() { return String::new(); }
+        self.frame(resized)
+    }
 
     fn set_size(&mut self, cols: u16, rows: u16) -> Option<usize> {
         let (w, h) = (usize::from(cols.max(1)), usize::from(rows.max(1)));
@@ -122,14 +124,13 @@ impl Transcript {
         let (body, tail) = self.screen.split_at(self.live);
         let mut live = physical_rows(body).min(h.saturating_sub(physical_rows(tail)));
         let mut extent = physical_rows(&self.screen).min(h);
-        if w == self.width {
-            self.mark_history(self.blocks.iter().map(|(_, b)| b.rows.len()).sum::<usize>().saturating_sub(live));
-        } else {
+        if w == self.width { self.mark_history(self.blocks.iter().map(|(_, b)| b.rows.len()).sum::<usize>().saturating_sub(live)); } else {
             // A width-dependent block can put an archived word and a visible word on one new row.
             // Leave its remaining physical rows on the terminal. Redraw from the next whole block.
             for (n, (_, b)) in self.blocks.iter_mut().rev().enumerate() {
                 if live == 0 {
-                    if n == 0 { b.seal(); } else { b.history = History::Past; }
+                    if n == 0 { b.seal(); }
+                    else { b.history = History::Past; }
                     continue;
                 }
                 let old = physical_rows(&b.rows);

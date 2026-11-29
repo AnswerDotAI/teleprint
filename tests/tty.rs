@@ -41,8 +41,10 @@ fn wait_for(pty: &PtyCore, marker: &str) {
 #[tokio::test]
 async fn terminal_handoff() -> io::Result<()> {
     if env::var_os("TELEPRINT_TEST_PTY").is_some() { return tokio::time::timeout(Duration::from_secs(5), use_terminal()).await?; }
-    let args = ["env".into(), "TELEPRINT_TEST_PTY=1".into(), env::current_exe()?.to_str().unwrap().into(),
-                "--exact".into(), "terminal_handoff".into(), "--nocapture".into()];
+    let args = [
+        "env".into(), "TELEPRINT_TEST_PTY=1".into(), env::current_exe()?.to_str().unwrap().into(), "--exact".into(), "terminal_handoff".into(),
+        "--nocapture".into(),
+    ];
     let pty = PtyCore::spawn(&args, None, None, 20, 80, 4096)?;
     wait_for(&pty, "resize the foreground terminal");
     pty.resize(13, 49)?;
