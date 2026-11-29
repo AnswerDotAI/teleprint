@@ -20,6 +20,10 @@ dev = ["fastship", "teleprint[test]"]
 Homepage = "https://github.com/AnswerDotAI/teleprint"
 
 Documentation = "https://AnswerDotAI.github.io/teleprint/"
+
+[project.entry-points.nbdev]
+teleprint = "teleprint._modidx:d"
+
 [tool.maturin]
 manifest-path = "py/Cargo.toml"
 python-source = "python"
