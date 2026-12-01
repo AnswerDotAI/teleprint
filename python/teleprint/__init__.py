@@ -8,6 +8,7 @@ frames = [t.put("reply", "Working..."), t.put("reply", "42"), t.finish()]
 assert all(frames)
 ```
 """
+# - title: Live transcripts
 
 from .core import __version__
 from .core import Transcript, Image

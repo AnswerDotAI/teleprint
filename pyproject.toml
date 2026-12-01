@@ -21,7 +21,7 @@ Homepage = "https://github.com/AnswerDotAI/teleprint"
 
 Documentation = "https://AnswerDotAI.github.io/teleprint/"
 
-[project.entry-points.nbdev]
+[project.entry-points.fastship]
 teleprint = "teleprint._modidx:d"
 
 [tool.maturin]
