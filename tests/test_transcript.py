@@ -57,8 +57,10 @@ def test_edit_draft_and_order():
 def test_kitty_placement_in_scrollback():
     from pyghostty import lib
     from teleprint import Image
-    import re
+    import re, pytest
     dot = Image.decode("iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAE0lEQVR4nGPkkfvPAANMcBZeDgA6EwExjmZangAAAABJRU5ErkJggg==")
+    for invalid in (0, 0x1000000):
+        with pytest.raises(ValueError): dot.render(invalid, 8)
     transmit, grid = dot.render(0x123456, 8)
     term, view = Terminal(8, 3), Transcript(8, 3)
     term.feed(transmit)
