@@ -11,6 +11,8 @@ static ROWS: LazyLock<Vec<char>> = LazyLock::new(|| {
     include_str!("rowcolumn_diacritics.txt").lines().filter_map(|line| u32::from_str_radix(line.split_once(';')?.0, 16).ok().and_then(char::from_u32)).collect()
 });
 
+pub const IMAGE_IDS: std::ops::RangeInclusive<u32> = 1..=0xffffff;
+
 pub struct Image { pixels: Vec<u8>, size: (u32, u32) }
 
 impl Image {
@@ -28,9 +30,9 @@ impl Image {
 
     pub fn size(&self) -> (u32, u32) { self.size }
 
-    /// Return the trusted transmit command and separate printable grid. Use a distinct nonzero 24-bit ID per placement.
+    /// Return the trusted transmit command and separate printable grid. Use a distinct ID per placement. Panics unless `id` is in [`IMAGE_IDS`].
     pub fn render(&self, id: u32, max_cols: u16, tmux: bool) -> (String, String) {
-        let id = (id & 0xffffff).max(1);
+        assert!(IMAGE_IDS.contains(&id));
         let (w, h) = (f64::from(self.size.0), f64::from(self.size.1));
         let scale = (f64::from(max_cols.max(1)) / w).min(ROWS.len() as f64 * 2.0 / h).min(1.0);
         let cols = ((w * scale).ceil() as u16).clamp(1, max_cols.max(1));

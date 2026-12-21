@@ -56,11 +56,14 @@ impl Image {
     /// Return the image dimensions as `(width, height)` in pixels.
     fn size(&self) -> (u32, u32) { self.0.size() }
 
-    /// Return `(transmit, placeholder)` ANSI strings for image `id` fit within `max_cols` terminal columns; set `tmux=True` for tmux DCS passthrough.
+    /// Return `(transmit, placeholder)` ANSI strings for a nonzero 24-bit image `id` fit within `max_cols` terminal columns; set `tmux=True` for tmux DCS passthrough.
     ///
     /// Write `transmit` to stdout before rendering a transcript block containing `placeholder`.
     #[pyo3(signature = (id, max_cols, tmux=false))]
-    fn render(&self, id: u32, max_cols: u16, tmux: bool) -> (String, String) { self.0.render(id, max_cols, tmux) }
+    fn render(&self, id: u32, max_cols: u16, tmux: bool) -> PyResult<(String, String)> {
+        if !teleprint::kitty::IMAGE_IDS.contains(&id) { return Err(pyo3::exceptions::PyValueError::new_err("image ID must be a nonzero 24-bit integer")); }
+        Ok(self.0.render(id, max_cols, tmux))
+    }
 }
 
 #[pymodule]
