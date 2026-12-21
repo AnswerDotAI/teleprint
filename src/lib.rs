@@ -118,12 +118,11 @@ impl Transcript {
         if (w, h) == (self.width, self.height) { return None; }
         // On shrink the terminal has already reflowed any wide rows above the parked cursor.
         let (y, x) = self.parked;
-        let above: usize = self.screen.iter().take(y).map(|row| row.cells.div_ceil(w).max(1)).sum();
-        self.parked = ((above + x / w).min(h - 1), x % w);
         let physical_rows = |rows: &[Row]| rows.iter().map(|r| r.cells.div_ceil(w).max(1)).sum::<usize>();
-        let (body, tail) = self.screen.split_at(self.live);
-        let mut live = physical_rows(body).min(h.saturating_sub(physical_rows(tail)));
+        let above = physical_rows(&self.screen[..y.min(self.screen.len())]);
+        self.parked = ((above + x / w).min(h - 1), x % w);
         let mut extent = physical_rows(&self.screen).min(h);
+        let mut live = extent.saturating_sub(physical_rows(&self.screen[self.live..]));
         if w == self.width { self.mark_history(self.blocks.iter().map(|(_, b)| b.rows.len()).sum::<usize>().saturating_sub(live)); } else {
             // A width-dependent block can put an archived word and a visible word on one new row.
             // Leave its remaining physical rows on the terminal. Redraw from the next whole block.

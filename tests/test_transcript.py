@@ -6,18 +6,18 @@ def test_stream_resize_and_finish():
     term, view = Terminal(18, 5), Transcript(18, 5)
     term.feed('shell\r\n')
     lines = [f'part {i}' for i in range(10)]
-    lines[4] = 'thislinedoesnotfit'
+    lines[4:6] = ['thislinedoesnotfit', 'saved\ntable row']
     for i in range(len(lines)):
+        blocks = [('input', 'request'), ('reply', '\n'.join(lines[:i+1]))]
         if i == 5:
             term.resize(12, 4)
-            lines[5] = 'saved\ntable row'
-        blocks = [('input', 'request'), ('reply', '\n'.join(lines[:i+1]))]
-        if i == 5: term.feed(view.sync_at(12, 4, blocks, '> draft', 3))
+            term.feed(view.sync_at(12, 4, blocks, '> draft', 3))
         else: term.feed(view.sync(blocks, '> draft', 3))
-    assert term.text().splitlines() == ['part 7', 'part 8', 'part 9', '> draft']
-    term.feed(view.put('reply', '\n'.join(lines[:-1] + ['saved reply'])))
+    assert term.text() == 'part 7\npart 8\npart 9\n> draft'
+    lines[-1] = 'saved reply'
+    term.feed(view.put('reply', '\n'.join(lines)))
     term.feed(view.finish())
-    assert ''.join(term.contents().splitlines()) == ''.join(['shell', 'request', *lines[:-1], 'saved reply']).replace('\n', '')
+    assert term.contents() == '\n'.join(['shell', 'request', *lines])
 
     term, view = Terminal(8, 3), Transcript(8, 3)
     chunks = ['one', 'two', 'three', 'four']
@@ -37,13 +37,14 @@ def test_stream_resize_and_finish():
 def test_edit_draft_and_order():
     term, view = Terminal(8, 4), Transcript(8, 4)
     blocks = [('a', 'first'), ('b', '\x1b[1msecond\x1b[0m\x1b[2J\x1b]52;c;secret\x07')]
-    term.feed(view.sync(blocks, '> 界界😀', len('> 界界😀'.encode())))
-    assert term.text().splitlines() == ['first', 'second', '> 界界😀']
+    draft = '> 界界😀'
+    term.feed(view.sync(blocks, draft, len(draft.encode())))
+    assert term.text() == f'first\nsecond\n{draft}'
     assert term.style(0, 1)['bold'] and term.cursor == (0, 3)
     term.feed(view.sync([blocks[1], ('c', 'third')], 'one\ntwo\nthree\nfour\nfive', 5))
-    assert term.text().splitlines() == ['two', 'three', 'four', 'five'] and term.cursor == (1, 0)
+    assert term.text() == 'two\nthree\nfour\nfive' and term.cursor == (1, 0)
     term.feed(view.finish())
-    assert term.contents().splitlines() == ['second', 'third']
+    assert term.contents() == 'second\nthird'
 
     term, view = Terminal(20, 3), Transcript(20, 3)
     blocks = [(key, key) for key in 'ABCDE']
