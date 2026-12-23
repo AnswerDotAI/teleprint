@@ -204,12 +204,13 @@ impl Transcript {
         let top = tail.len().saturating_sub(self.height).min(caret.map_or(usize::MAX, |(y, _)| y));
         self.tail_top = top;
         let tail = &tail[top..(top + self.height).min(tail.len())];
-        let count: usize = self.blocks.iter().map(|(_, b)| b.rows.len()).sum();
         let from = self.history_end();
-        let start = count.saturating_sub(self.height - tail.len()).max(from);
         let mut next: Vec<Row> = self.blocks.iter().flat_map(|(_, b)| b.rows.iter()).skip(from).cloned().collect();
+        // Rows that no longer fit above the tail. Printing them scrolls them into history.
+        let overflow = next.len().saturating_sub(self.height - tail.len());
+        let live = next.len() - overflow;
         next.extend_from_slice(tail);
-        let parked = caret.map(|(y, x)| (count - start + y - top, x)).unwrap_or_else(|| (next.len().saturating_sub(start - from + 1), 0));
+        let parked = caret.map(|(y, x)| (live + y - top, x)).unwrap_or_else(|| (next.len().saturating_sub(overflow + 1), 0));
         let same = if old_extent.is_some() { 0 } else { self.screen.iter().zip(&next).take_while(|(a, b)| a == b).count() };
         let mut out = String::new();
         let (mut y, mut x) = self.parked;
@@ -231,7 +232,7 @@ impl Transcript {
                 out.push_str("\x1b[K");
                 if let Some(row) = next.get(i) { out.push_str(&row.text); }
             }
-            y = extent.saturating_sub(start - from + 1);
+            y = extent.saturating_sub(overflow + 1);
             x = if next.len() < old { 0 } else { next.last().map_or(0, |r| r.cells) };
         }
         if y != parked.0 || x != parked.1 {
@@ -240,9 +241,9 @@ impl Transcript {
             if parked.1 > 0 { write!(out, "\x1b[{}C", parked.1).unwrap(); }
         }
         self.parked = parked;
-        self.mark_history(start);
-        self.live = count - start;
-        self.screen = next.split_off(start - from);
+        self.mark_history(from + overflow);
+        self.live = live;
+        self.screen = next.split_off(overflow);
         out
     }
 }
