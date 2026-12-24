@@ -22,20 +22,17 @@ impl Handler for Text {
 
     fn terminal_attribute(&mut self, attr: Attr) {
         let s = self.style;
-        let e = s.get_effects();
         let underlines = E::UNDERLINE | E::DOUBLE_UNDERLINE | E::CURLY_UNDERLINE | E::DOTTED_UNDERLINE | E::DASHED_UNDERLINE;
         self.style = match attr {
-            Attr::Reset => Style::new(), Attr::Bold => s.bold(), Attr::Dim => s.dimmed(), Attr::Italic => s.italic(),
-            Attr::Underline => s.effects(e.remove(underlines) | E::UNDERLINE), Attr::DoubleUnderline => s.effects(e.remove(underlines) | E::DOUBLE_UNDERLINE),
-            Attr::Undercurl => s.effects(e.remove(underlines) | E::CURLY_UNDERLINE),
-            Attr::DottedUnderline => s.effects(e.remove(underlines) | E::DOTTED_UNDERLINE),
-            Attr::DashedUnderline => s.effects(e.remove(underlines) | E::DASHED_UNDERLINE), Attr::BlinkSlow | Attr::BlinkFast => s.blink(),
-            Attr::Reverse => s.invert(), Attr::Hidden => s.hidden(), Attr::Strike => s.strikethrough(), Attr::CancelBold => s.effects(e.remove(E::BOLD)),
-            Attr::CancelBoldDim => s.effects(e.remove(E::BOLD | E::DIMMED)), Attr::CancelItalic => s.effects(e.remove(E::ITALIC)),
-            Attr::CancelUnderline => s.effects(e.remove(underlines)), Attr::CancelBlink => s.effects(e.remove(E::BLINK)),
-            Attr::CancelReverse => s.effects(e.remove(E::INVERT)), Attr::CancelHidden => s.effects(e.remove(E::HIDDEN)),
-            Attr::CancelStrike => s.effects(e.remove(E::STRIKETHROUGH)), Attr::Foreground(c) => s.fg_color(color(c)),
-            Attr::Background(c) => s.bg_color(color(c)), Attr::UnderlineColor(c) => s.underline_color(c.and_then(color))
+            Attr::Reset => Style::new(), Attr::Bold => s | E::BOLD, Attr::Dim => s | E::DIMMED, Attr::Italic => s | E::ITALIC,
+            Attr::Underline => s - underlines | E::UNDERLINE, Attr::DoubleUnderline => s - underlines | E::DOUBLE_UNDERLINE,
+            Attr::Undercurl => s - underlines | E::CURLY_UNDERLINE, Attr::DottedUnderline => s - underlines | E::DOTTED_UNDERLINE,
+            Attr::DashedUnderline => s - underlines | E::DASHED_UNDERLINE, Attr::BlinkSlow | Attr::BlinkFast => s | E::BLINK, Attr::Reverse => s | E::INVERT,
+            Attr::Hidden => s | E::HIDDEN, Attr::Strike => s | E::STRIKETHROUGH, Attr::CancelBold => s - E::BOLD,
+            Attr::CancelBoldDim => s - (E::BOLD | E::DIMMED), Attr::CancelItalic => s - E::ITALIC, Attr::CancelUnderline => s - underlines,
+            Attr::CancelBlink => s - E::BLINK, Attr::CancelReverse => s - E::INVERT, Attr::CancelHidden => s - E::HIDDEN,
+            Attr::CancelStrike => s - E::STRIKETHROUGH, Attr::Foreground(c) => s.fg_color(color(c)), Attr::Background(c) => s.bg_color(color(c)),
+            Attr::UnderlineColor(c) => s.underline_color(c.and_then(color))
         };
     }
 }

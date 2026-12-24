@@ -22,7 +22,7 @@ async fn use_terminal() -> io::Result<()> {
     tty.write("send input")?;
     assert!(matches!(tty.events.raw(&mut byte).await?, RawEvent::Input(1)));
     assert_eq!(byte, [3]); // Ctrl-C is a byte for the borrower, not a signal.
-    let event = tty.events.next().await.unwrap()?;
+    let event = tty.events.next().await?;
     assert!(matches!(event, Event::Key(k) if k.code == KeyCode::Up), "{event:?}");
     drop(tty);
     assert_eq!(stty()?, original);

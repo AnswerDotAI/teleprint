@@ -13,6 +13,11 @@ pub fn plain(text: &str) -> String {
 #[derive(Clone, Default, PartialEq)]
 pub(crate) struct Row { pub text: String, pub cells: usize }
 
+impl Row {
+    /// What the terminal shows after it reflows itself. No laid-out row equals it, so the next frame repaints it.
+    pub const UNKNOWN: Self = Self { text: String::new(), cells: usize::MAX };
+}
+
 /// Split styled text at terminal-cell boundaries. Each row can be painted independently.
 pub(crate) fn layout(text: &str, width: usize) -> Vec<Row> {
     let mut rows = vec![Row::default()];
