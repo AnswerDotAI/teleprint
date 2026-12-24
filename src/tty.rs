@@ -1,5 +1,6 @@
 //! A transcript's connection to a real terminal. The client decides what each event means.
-use std::{ffi::{CStr, OsStr}, fs::{File, OpenOptions}, io::{self, Read, Write}, os::unix::{ffi::OsStrExt, fs::OpenOptionsExt}, time::Duration};
+use rustix::fs::{Mode, OFlags};
+use std::{fs::File, io::{self, Read, Write}, time::Duration};
 use tokio::{io::unix::AsyncFd, signal::unix::{Signal, SignalKind, signal}};
 
 pub use crossterm::{
@@ -19,28 +20,23 @@ impl Events {
     fn open() -> io::Result<Self> {
         // macOS kqueue needs the actual PTY, not the /dev/tty multiplexer.
         // Reopen it so O_NONBLOCK doesn't change the caller's stdin.
-        let mut path = [0; libc::PATH_MAX as usize];
-        let err = unsafe { libc::ttyname_r(libc::STDIN_FILENO, path.as_mut_ptr(), path.len()) };
-        if err != 0 { return Err(io::Error::from_raw_os_error(err)); }
-        let path = OsStr::from_bytes(unsafe { CStr::from_ptr(path.as_ptr()) }.to_bytes());
-        let file = OpenOptions::new().read(true).custom_flags(libc::O_NONBLOCK).open(path)?;
+        let path = rustix::termios::ttyname(io::stdin(), vec![])?;
+        let file = File::from(rustix::fs::open(path, OFlags::RDONLY | OFlags::NONBLOCK | OFlags::CLOEXEC, Mode::empty())?);
         // The registered File owns this fd until the AsyncFd is dropped.
         let fd = unsafe { AsyncFd::register_with_interest(file, tokio::io::Interest::READABLE)? };
         Ok(Self { fd, resize: signal(SignalKind::window_change())? })
     }
 
-    async fn event(&mut self) -> io::Result<Event> {
+    pub async fn next(&mut self) -> io::Result<Event> {
         loop {
             // One read can leave several decoded keys in crossterm's buffer.
             if event::poll(Duration::ZERO)? { return event::read(); }
             tokio::select! {
                 ready = self.fd.readable() => ready?.clear_ready(),
-                _ = self.resize.recv() => { let (w, h) = terminal::size()?; return Ok(Event::Resize(w, h)); }
+                _ = self.resize.recv() => return terminal::size().map(|(w, h)| Event::Resize(w, h)),
             }
         }
     }
-
-    pub async fn next(&mut self) -> Option<io::Result<Event>> { Some(self.event().await) }
 
     pub async fn raw(&mut self, buf: &mut [u8]) -> io::Result<RawEvent> {
         loop {
@@ -48,7 +44,7 @@ impl Events {
                 ready = self.fd.readable() => {
                     if let Ok(n) = ready?.try_io(|fd| (&*fd.get_ref()).read(buf)) { return n.map(RawEvent::Input); }
                 }
-                _ = self.resize.recv() => { let (w, h) = terminal::size()?; return Ok(RawEvent::Resize(w, h)); }
+                _ = self.resize.recv() => return terminal::size().map(|(w, h)| RawEvent::Resize(w, h)),
             }
         }
     }
