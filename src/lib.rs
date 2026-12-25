@@ -118,7 +118,7 @@ impl Transcript {
         self.parked = ((above + x / w).min(h - 1), usize::MAX);
         let mut extent = physical_rows(&self.screen).min(h);
         let mut live = extent.saturating_sub(physical_rows(&self.screen[self.live..]));
-        if w == self.width { self.mark_history(self.blocks.iter().map(|(_, b)| b.rows.len()).sum::<usize>().saturating_sub(live)); } else {
+        if w == self.width { self.mark_history(0, self.blocks.iter().map(|(_, b)| b.rows.len()).sum::<usize>().saturating_sub(live)); } else {
             // A width-dependent block can put an archived word and a visible word on one new row.
             // Leave its remaining physical rows on the terminal. Redraw from the next whole block.
             for (n, (_, b)) in self.blocks.iter_mut().rev().enumerate() {
@@ -173,9 +173,10 @@ impl Transcript {
     }
 
     // Track the immutable prefix by block, not by its old absolute row number.
-    fn mark_history(&mut self, mut left: usize) {
+    fn mark_history(&mut self, start: usize, mut left: usize) {
         let n = self.blocks.len();
         for (i, (_, b)) in self.blocks.iter_mut().enumerate() {
+            if i < start { b.history = if i + 1 < n { History::Past } else { History::Live(b.rows.len()) }; continue; }
             let rows = left.min(b.rows.len());
             // A draft can cover the entire last block while its next streamed row still belongs in history.
             b.history = if left > 0 && rows == b.rows.len() && i + 1 < n { History::Past } else { History::Live(rows) };
@@ -183,13 +184,10 @@ impl Transcript {
         }
     }
 
-    fn history_end(&self) -> usize {
-        let (mut pos, mut end) = (0, 0);
-        for (_, b) in &self.blocks {
-            match b.history {
-                History::Past => end = pos + b.rows.len(), History::Live(0) => break, History::Live(rows) => return pos + rows, History::New => ()
-            }
-            pos += b.rows.len();
+    fn history_end(&self) -> (usize, usize) {
+        let mut end = (0, 0);
+        for (i, (_, b)) in self.blocks.iter().enumerate() {
+            match b.history { History::Past => end = (i + 1, 0), History::Live(0) => break, History::Live(rows) => return (i, rows), History::New => () }
         }
         end
     }
@@ -198,8 +196,12 @@ impl Transcript {
         let (tail, caret) = tail_layout(&self.tail, self.width, self.cursor);
         self.tail_top = tail.len().saturating_sub(self.height).min(caret.map_or(usize::MAX, |(y, _)| y));
         let tail = &tail[self.tail_top..(self.tail_top + self.height).min(tail.len())];
-        let from = self.history_end();
-        let mut next: Vec<Row> = self.blocks.iter().flat_map(|(_, b)| b.rows.iter()).skip(from).cloned().collect();
+        let (block, row) = self.history_end();
+        let mut next = Vec::new();
+        if let Some((_, first)) = self.blocks.get(block) {
+            next.extend_from_slice(&first.rows[row..]);
+            for (_, b) in &self.blocks[block + 1..] { next.extend_from_slice(&b.rows); }
+        }
         // Rows that no longer fit above the tail. Printing them scrolls them into history.
         let overflow = next.len().saturating_sub(self.height - tail.len());
         self.live = next.len() - overflow;
@@ -207,7 +209,7 @@ impl Transcript {
         let parked = caret.map_or((next.len().saturating_sub(overflow + 1), 0), |(y, x)| (self.live + y - self.tail_top, x));
         let out = self.paint(&next, overflow, parked);
         self.parked = parked;
-        self.mark_history(from + overflow);
+        self.mark_history(block, row + overflow);
         self.screen = next.split_off(overflow);
         out
     }

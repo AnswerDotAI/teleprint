@@ -18,3 +18,16 @@ fn select_visible_block_or_wrapped_draft() {
     assert!(matches!(view.hit(-4), Some(Hit::Tail(1))));
     assert!(view.hit(1).is_none());
 }
+
+#[test]
+fn history_preserves_empty_past_block_and_trailing_streaming() {
+    let mut view = Transcript::new(12, 2);
+    view.sync(&[("empty", ""), ("b", "b1\nb2\nb3")], "", None);
+    view.sync(&[("empty", ""), ("c", "c1")], "", None);
+    assert!(!view.sync(&[("empty", "stale"), ("c", "c1")], "", None).contains("stale"));
+
+    let mut view = Transcript::new(12, 2);
+    view.sync(&[("a", "a1\na2"), ("b", "b1\nb2")], "", None);
+    view.sync(&[("a", "a1\na2")], "", None);
+    assert!(view.put("a", "a1\na2\na3").contains("a3"));
+}
