@@ -31,10 +31,10 @@ async fn use_terminal() -> io::Result<()> {
 
 fn wait_for(pty: &PtyCore, marker: &str) {
     loop {
-        let (bytes, end, _) = pty.read_from(0, None);
+        let (bytes, end, _, alive) = pty.read_from(0, None);
         let output = String::from_utf8_lossy(&bytes);
         if output.contains(marker) { return; }
-        assert!(pty.alive() && pty.wait_change(Some(end), Some(5.0)), "waiting for {marker}: {output}");
+        assert!(alive && pty.wait_change(Some(end), Some(Duration::from_secs(5))), "waiting for {marker}: {output}");
     }
 }
 
@@ -50,6 +50,6 @@ async fn terminal_handoff() -> io::Result<()> {
     pty.resize(13, 49)?;
     wait_for(&pty, "send input");
     pty.write(b"\x03\x1b[A")?;
-    assert_eq!(pty.wait(Some(6.0)), Some(0), "{}", String::from_utf8_lossy(&pty.read_from(0, None).0));
+    assert_eq!(pty.wait(Some(Duration::from_secs(6))), Some(0), "{}", String::from_utf8_lossy(&pty.read_from(0, None).0));
     Ok(())
 }
