@@ -36,7 +36,7 @@ unicode-width = "0.2"
 vte = { version = "0.15", features = ["ansi"] }
 
 [target.'cfg(unix)'.dev-dependencies]
-ptymini = ">=0.0.16, <1"
+ptymini = ">=0.0.17, <1"
 tokio = { version = "1", features = ["rt", "time"] }
 
 [profile.test]

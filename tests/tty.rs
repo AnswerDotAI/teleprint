@@ -1,6 +1,6 @@
 #![cfg(all(unix, feature = "tty"))]
 
-use ptymini::PtyCore;
+use ptymini::{PtyCore, SpawnOptions};
 use std::{env, io, process::{Command, Stdio}, time::Duration};
 use teleprint::tty::{Event, KeyCode, RawEvent, Tty};
 
@@ -45,7 +45,7 @@ async fn terminal_handoff() -> io::Result<()> {
         "env".into(), "TELEPRINT_TEST_PTY=1".into(), env::current_exe()?.to_str().unwrap().into(), "--exact".into(), "terminal_handoff".into(),
         "--nocapture".into(),
     ];
-    let pty = PtyCore::spawn(&args, None, None, 20, 80, 4096)?;
+    let pty = PtyCore::spawn(&args, SpawnOptions { rows: 20, buffer_bytes: 4096, ..Default::default() })?;
     wait_for(&pty, "resize the foreground terminal");
     pty.resize(13, 49)?;
     wait_for(&pty, "send input");
