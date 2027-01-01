@@ -1,6 +1,13 @@
 use pyo3::prelude::*;
 
-fn entries(blocks: &[(String, String)]) -> Vec<(&str, &str)> { blocks.iter().map(|(key, text)| (key.as_str(), text.as_str())).collect() }
+#[derive(FromPyObject)]
+enum BlockArg { Pair((String, String)), Triple((String, String, String)) }
+
+impl<'a> From<&'a BlockArg> for teleprint::Entry<'a> {
+    fn from(b: &'a BlockArg) -> Self {
+        match b { BlockArg::Pair((k, t)) => (k.as_str(), t.as_str()).into(), BlockArg::Triple((k, s, t)) => (k.as_str(), s.as_str(), t.as_str()).into() }
+    }
+}
 
 /// Stream keyed blocks directly into native terminal scrollback, updating visible rows in place while leaving scrolled-off rows untouched.
 ///
@@ -17,20 +24,14 @@ impl Transcript {
     /// Append a new block or update the existing block for `key` with `text`, returning the ANSI frame diff.
     fn put(&mut self, key: &str, text: &str) -> String { self.0.put(key, text) }
 
-    /// Replace the full ordered list of `(key, text)` blocks and render an optional editable `tail` draft with a UTF-8 byte `cursor` offset.
+    /// Replace the full ordered list of `(key, text)` or `(key, source, display)` blocks and render an optional editable `tail` draft with a UTF-8 byte `cursor` offset.
     #[pyo3(signature = (blocks, tail="", cursor=None))]
-    fn sync(&mut self, blocks: Vec<(String, String)>, tail: &str, cursor: Option<usize>) -> String { self.0.sync(&entries(&blocks), tail, cursor) }
+    fn sync(&mut self, blocks: Vec<BlockArg>, tail: &str, cursor: Option<usize>) -> String { self.0.sync(&blocks, tail, cursor) }
 
-    /// Update terminal dimensions to `(cols, rows)` and synchronize `(key, text)` blocks and optional `tail`/`cursor` in one frame.
+    /// Update terminal dimensions to `(cols, rows)` and synchronize `(key, text)` or `(key, source, display)` blocks and optional `tail`/`cursor` in one frame.
     #[pyo3(signature = (cols, rows, blocks, tail="", cursor=None))]
-    fn sync_at(&mut self, cols: u16, rows: u16, blocks: Vec<(String, String)>, tail: &str, cursor: Option<usize>) -> String {
-        self.0.sync_at(cols, rows, &entries(&blocks), tail, cursor)
-    }
-
-    /// Synchronize `(key, source, display)` triples at `(cols, rows)` where `source` tracks logical content and `display` holds width-dependent rendered text (such as wrapped tables).
-    #[pyo3(signature = (cols, rows, blocks, tail="", cursor=None))]
-    fn sync_projected_at(&mut self, cols: u16, rows: u16, blocks: Vec<(String, String, String)>, tail: &str, cursor: Option<usize>) -> String {
-        self.0.sync_projected_at(cols, rows, blocks.iter().map(|(k, s, t)| (k.as_str(), s.as_str(), t.as_str())), tail, cursor)
+    fn sync_at(&mut self, cols: u16, rows: u16, blocks: Vec<BlockArg>, tail: &str, cursor: Option<usize>) -> String {
+        self.0.sync_at(cols, rows, &blocks, tail, cursor)
     }
 
     /// Update terminal dimensions to `(cols, rows)` and return the ANSI redraw frame (empty when unchanged).

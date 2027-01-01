@@ -42,7 +42,7 @@ impl Events {
         loop {
             tokio::select! {
                 ready = self.fd.readable() => {
-                    if let Ok(n) = ready?.try_io(|fd| (&*fd.get_ref()).read(buf)) { return n.map(RawEvent::Input); }
+                    if let Ok(n) = ready?.try_io(|fd| fd.get_ref().read(buf)) { return n.map(RawEvent::Input); }
                 }
                 _ = self.resize.recv() => return terminal::size().map(|(w, h)| RawEvent::Resize(w, h)),
             }

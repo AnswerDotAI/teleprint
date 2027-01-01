@@ -23,10 +23,10 @@ Use `sync` to replace the ordered blocks together and show an editable draft bel
 ```rust
 let blocks = [("request", "How many?"), ("reply", "42")];
 let draft = "> next";
-tty.write(&view.sync(&blocks, draft, Some(draft.len())))?;
+tty.write(&view.sync(blocks, draft, Some(draft.len())))?;
 ```
 
-For a table or other width-dependent layout, pass `(key, source, display)` triples to `sync_projected_at(cols, rows, blocks, draft, cursor)`. Use the same source across resizes. `resize(cols, rows)` reflows plain text. `finish()` removes the draft and leaves the cursor below the transcript.
+For a table or other width-dependent layout, pass `(key, source, display)` triples (or `Entry`) to `sync` or `sync_at(cols, rows, blocks, draft, cursor)`. Use the same source across resizes. `resize(cols, rows)` reflows plain text. `finish()` removes the draft and leaves the cursor below the transcript.
 
 SGR colors and emphasis survive; input cannot move the cursor or issue terminal commands. Use `plain(text)` for a pipe or file. For a Kitty-capable terminal, `kitty::Image::decode(base64)` reads a PNG or JPEG. Its `render(id, max_cols, tmux)` returns the protocol transmission to write first and a placeholder grid for a transcript block. Images sent on the primary screen must be sent again for alternate-screen placement; tmux requires `allow-passthrough on`.
 
