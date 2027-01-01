@@ -7,7 +7,7 @@ struct Text { style: Style, runs: Vec<(Style, String)> }
 fn color(c: vte::ansi::Color) -> Option<Color> {
     match c {
         vte::ansi::Color::Spec(c) => Some(anstyle::RgbColor(c.r, c.g, c.b).into()), vte::ansi::Color::Indexed(c) => Some(anstyle::Ansi256Color(c).into()),
-        vte::ansi::Color::Named(c) if (c as u16) < 16 => Some(anstyle::Ansi256Color(c as u8).into()), _ => None
+        vte::ansi::Color::Named(c) if (c as u16) < 16 => anstyle::Ansi256Color(c as u8).into_ansi().map(Color::Ansi), _ => None
     }
 }
 
@@ -25,9 +25,9 @@ impl Handler for Text {
         let underlines = E::UNDERLINE | E::DOUBLE_UNDERLINE | E::CURLY_UNDERLINE | E::DOTTED_UNDERLINE | E::DASHED_UNDERLINE;
         self.style = match attr {
             Attr::Reset => Style::new(), Attr::Bold => s | E::BOLD, Attr::Dim => s | E::DIMMED, Attr::Italic => s | E::ITALIC,
-            Attr::Underline => s - underlines | E::UNDERLINE, Attr::DoubleUnderline => s - underlines | E::DOUBLE_UNDERLINE,
-            Attr::Undercurl => s - underlines | E::CURLY_UNDERLINE, Attr::DottedUnderline => s - underlines | E::DOTTED_UNDERLINE,
-            Attr::DashedUnderline => s - underlines | E::DASHED_UNDERLINE, Attr::BlinkSlow | Attr::BlinkFast => s | E::BLINK, Attr::Reverse => s | E::INVERT,
+            Attr::Underline => (s - underlines) | E::UNDERLINE, Attr::DoubleUnderline => (s - underlines) | E::DOUBLE_UNDERLINE,
+            Attr::Undercurl => (s - underlines) | E::CURLY_UNDERLINE, Attr::DottedUnderline => (s - underlines) | E::DOTTED_UNDERLINE,
+            Attr::DashedUnderline => (s - underlines) | E::DASHED_UNDERLINE, Attr::BlinkSlow | Attr::BlinkFast => s | E::BLINK, Attr::Reverse => s | E::INVERT,
             Attr::Hidden => s | E::HIDDEN, Attr::Strike => s | E::STRIKETHROUGH, Attr::CancelBold => s - E::BOLD,
             Attr::CancelBoldDim => s - (E::BOLD | E::DIMMED), Attr::CancelItalic => s - E::ITALIC, Attr::CancelUnderline => s - underlines,
             Attr::CancelBlink => s - E::BLINK, Attr::CancelReverse => s - E::INVERT, Attr::CancelHidden => s - E::HIDDEN,

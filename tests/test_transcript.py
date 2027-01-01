@@ -23,13 +23,13 @@ def test_stream_resize_and_finish():
     chunks = ['one', 'two', 'three', 'four']
     source = ' '.join(chunks)
     def paragraph(extra, gutter): return [('reply', source+extra, f'{gutter}\x1b[2m{source+extra}\x1b[0m')]
-    term.feed(view.sync_projected_at(8, 3, [('reply', source, '\n'.join(chunks))], '> ', 2))
+    term.feed(view.sync_at(8, 3, [('reply', source, '\n'.join(chunks))], '> ', 2))
     term.resize(24, 5)
-    term.feed(view.sync_projected_at(24, 5, paragraph('', '‹1‹ '), '> ', 2))
-    term.feed(view.sync_projected_at(24, 5, paragraph(' and five', '‹3‹ '), '> ', 2))
-    term.feed(view.sync_projected_at(24, 5, paragraph(' and five', '‹3‹ '), 'a\nb\nc\nd\ne', 8))
+    term.feed(view.sync_at(24, 5, paragraph('', '‹1‹ '), '> ', 2))
+    term.feed(view.sync_at(24, 5, paragraph(' and five', '‹3‹ '), '> ', 2))
+    term.feed(view.sync_at(24, 5, paragraph(' and five', '‹3‹ '), 'a\nb\nc\nd\ne', 8))
     term.resize(18, 5)
-    term.feed(view.sync_projected_at(18, 5, paragraph(' and five\nsix', '‹0‹ '), '> ', 2))
+    term.feed(view.sync_at(18, 5, paragraph(' and five\nsix', '‹0‹ '), '> ', 2))
     term.feed(view.finish())
     assert term.contents().splitlines() == [*chunks, ' and five', 'six']
 

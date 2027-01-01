@@ -15,6 +15,16 @@ enum History { #[default] New, Past, Live(usize) }
 /// The keyed block or wrapped tail row at a point in the rendered transcript.
 pub enum Hit<'a> { Block(&'a str), Tail(usize) }
 
+/// A keyed transcript block. Set `source` separately from `text` when `text` is width-projected.
+#[derive(Clone, Copy)]
+pub struct Entry<'a> { pub key: &'a str, pub source: &'a str, pub text: &'a str }
+
+impl<'a> From<&Entry<'a>> for Entry<'a> { fn from(e: &Entry<'a>) -> Self { *e } }
+impl<'a> From<(&'a str, &'a str)> for Entry<'a> { fn from((key, text): (&'a str, &'a str)) -> Self { Self { key, source: text, text } } }
+impl<'a> From<&(&'a str, &'a str)> for Entry<'a> { fn from(&(key, text): &(&'a str, &'a str)) -> Self { Self { key, source: text, text } } }
+impl<'a> From<(&'a str, &'a str, &'a str)> for Entry<'a> { fn from((key, source, text): (&'a str, &'a str, &'a str)) -> Self { Self { key, source, text } } }
+impl<'a> From<&(&'a str, &'a str, &'a str)> for Entry<'a> { fn from(&(key, source, text): &(&'a str, &'a str, &'a str)) -> Self { Self { key, source, text } } }
+
 #[derive(Default)]
 struct Block { text: String, source: String, sealed: usize, rows: Vec<Row>, history: History }
 
@@ -81,24 +91,18 @@ impl Transcript {
     }
 
     /// Project the supplied block order. The live tail never enters scrollback. Its cursor is a UTF-8 byte offset.
-    pub fn sync(&mut self, blocks: &[(&str, &str)], tail: &str, cursor: Option<usize>) -> String {
+    pub fn sync<'a>(&mut self, blocks: impl IntoIterator<Item = impl Into<Entry<'a>>>, tail: &str, cursor: Option<usize>) -> String {
         self.sync_at(self.width as u16, self.height as u16, blocks, tail, cursor)
     }
 
     /// Apply a resize and the application's new-width block layout in one frame.
-    pub fn sync_at(&mut self, cols: u16, rows: u16, blocks: &[(&str, &str)], tail: &str, cursor: Option<usize>) -> String {
-        self.sync_projected_at(cols, rows, blocks.iter().map(|&(k, t)| (k, t, t)), tail, cursor)
-    }
-
-    /// Supply (key, source, display) when layout can change independently of the block's content.
-    pub fn sync_projected_at<'a>(
-        &mut self, cols: u16, rows: u16, blocks: impl IntoIterator<Item = (&'a str, &'a str, &'a str)>, tail: &str, cursor: Option<usize>) -> String {
+    pub fn sync_at<'a>(&mut self, cols: u16, rows: u16, blocks: impl IntoIterator<Item = impl Into<Entry<'a>>>, tail: &str, cursor: Option<usize>) -> String {
         self.set_size(cols, rows);
         let mut old: HashMap<_, _> = mem::take(&mut self.blocks).into_iter().collect();
-        self.blocks = blocks.into_iter().map(|(key, source, text)| {
-            let mut block = old.remove(key).unwrap_or_default();
-            block.set(source, text, self.width);
-            (key.to_owned(), block)
+        self.blocks = blocks.into_iter().map(Into::into).map(|e: Entry<'a>| {
+            let mut block = old.remove(e.key).unwrap_or_default();
+            block.set(e.source, e.text, self.width);
+            (e.key.to_owned(), block)
         }).collect();
         self.tail = tail.into();
         self.cursor = cursor;
